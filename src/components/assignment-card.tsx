@@ -248,25 +248,28 @@ export function AssignmentCard({
       )}
 
       {askPainter && (
-        <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2.5 ring-1 ring-amber-200">
-          <p className="text-xs font-semibold text-amber-900">Who painted it?</p>
+        // Ambar 50/700/800 tienen su version oscura en globals.css; 100-300 y
+        // 900 no, asi que en oscuro se usan los que si (titulo y botones con
+        // dark:). Botones planos: el variant "outline" impone sus colores en
+        // oscuro y los dejaba apagados.
+        <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2.5 ring-1 ring-amber-200 dark:ring-amber-700/40">
+          <p className="text-xs font-semibold text-amber-900 dark:text-amber-700">Who painted it?</p>
           <p className="mt-0.5 text-[11px] text-amber-800">
             This door is past painting without a painter. Pick who painted it and
             their pay is generated — the order stays where it is.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {painters.map((p) => (
-              <Button
+              <button
                 key={p.id}
-                variant="outline"
-                size="xs"
+                type="button"
                 disabled={busy}
                 onClick={() => submit({ painter_id: p.id })}
-                className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 text-xs font-medium text-amber-900 transition hover:bg-amber-100 disabled:opacity-50 dark:border-amber-700/50 dark:bg-transparent dark:text-amber-800 dark:hover:bg-amber-700/15"
               >
                 <Brush size={12} />
                 {p.name}
-              </Button>
+              </button>
             ))}
           </div>
         </div>
