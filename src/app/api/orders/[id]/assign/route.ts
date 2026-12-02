@@ -10,11 +10,14 @@ export const runtime = "nodejs";
  * POST /api/orders/:id/assign
  *
  * Assigns painter (single) and/or installers (many) on the order.
- * Triggers Odoo's stage-change hook IF the order is past the painting
- * stage when the assignment lands, so a late assignment still produces
- * the payout chain.
+ *
+ * A painter set on an order that is already painted (Ready for Installation
+ * on) gets their painting pay right there, without sending the order back
+ * to painting: Odoo does it in the write (indigo_paint_shops.py). The
+ * answer says whether that pay exists now, so the panel can tell.
  *
  * Body: { painter_id?: number | null; installer_ids?: number[] }
+ * Answer: { ok: true, painter_paid?: boolean }
  */
 export async function POST(
   req: NextRequest,
@@ -73,7 +76,23 @@ export async function POST(
       },
     }).catch(() => undefined);
 
-    return NextResponse.json({ ok: true });
+    // Whether the order has its painting pay now (unknown if this role
+    // can't read payouts: then the panel just says "saved").
+    const painterPaid = "painter_id" in body && body.painter_id
+      ? await call<number>({
+          session: s.session,
+          model: "indigo.payout.line",
+          method: "search_count",
+          args: [[
+            ["order_id", "=", orderId],
+            ["payout_id.contractor_type", "=", "painter"],
+            ["payout_id.state", "!=", "cancel"],
+          ]],
+          kwargs: {},
+        }).then((n) => n > 0).catch(() => undefined)
+      : undefined;
+
+    return NextResponse.json({ ok: true, painter_paid: painterPaid });
   } catch (e) {
     return odooErrorResponse(e);
   }

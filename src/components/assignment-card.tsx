@@ -33,6 +33,9 @@ interface AssignmentCardProps {
   installers: Array<{ id: number; name: string }>;
   /** True if the viewer can edit (Manager/Office). */
   canEdit: boolean;
+  /** The door is already painted (Ready for Installation on, not cancelled):
+   *  a painter set now is paid right away, without going back to painting. */
+  paintDone?: boolean;
 }
 
 export function AssignmentCard({
@@ -40,6 +43,7 @@ export function AssignmentCard({
   painter,
   installers,
   canEdit,
+  paintDone = false,
 }: AssignmentCardProps) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -70,15 +74,14 @@ export function AssignmentCard({
     setEditing(false);
   }
 
-  async function save() {
+  function submit(body: { painter_id?: number | null; installer_ids?: number[] }) {
     setBusy(true);
+    // A painter newly set on a painted door: say whether their pay is in.
+    const newPainter = paintDone && body.painter_id && body.painter_id !== painter?.id;
     const promise = fetch(`/api/orders/${orderId}/assign`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        painter_id: draftPainterId,
-        installer_ids: draftInstallerIds,
-      }),
+      body: JSON.stringify(body),
     })
       .then(async (r) => {
         const j = await r.json();
@@ -88,15 +91,26 @@ export function AssignmentCard({
         // El pintor cambia la pintura estimada del costo.
         qc.invalidateQueries({ queryKey: ["order-cost"] });
         setEditing(false);
+        if (!newPainter || j.painter_paid === undefined) return "Assignment saved";
+        return j.painter_paid
+          ? "Painter saved — their painting pay was added to Payments"
+          : "Painter saved — their pay is generated once every piece has its SQF";
       })
       .finally(() => setBusy(false));
 
     toast.promise(promise, {
       loading: "Saving assignment...",
-      success: "Assignment saved",
+      success: (msg) => msg,
       error: (e) => (e instanceof Error ? e.message : "Failed"),
     });
   }
+
+  function save() {
+    submit({ painter_id: draftPainterId, installer_ids: draftInstallerIds });
+  }
+
+  const painters = contractors?.painters ?? [];
+  const askPainter = paintDone && !painter && canEdit && !editing && painters.length > 0;
 
   function toggleInstaller(id: number) {
     setDraftInstallerIds((prev) =>
@@ -130,7 +144,9 @@ export function AssignmentCard({
                 <div className="font-semibold text-slate-800">{painter.name}</div>
               ) : (
                 <div className="text-xs italic text-slate-400">
-                  Unassigned — no payout will be generated.
+                  {paintDone
+                    ? "Unassigned — nobody has been paid for the painting."
+                    : "Unassigned — no payout will be generated."}
                 </div>
               )}
             </div>
@@ -231,11 +247,36 @@ export function AssignmentCard({
         </div>
       )}
 
-      {(!painter || installers.length === 0) && !editing && canEdit && (
+      {askPainter && (
+        <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2.5 ring-1 ring-amber-200">
+          <p className="text-xs font-semibold text-amber-900">Who painted it?</p>
+          <p className="mt-0.5 text-[11px] text-amber-800">
+            This door is past painting without a painter. Pick who painted it and
+            their pay is generated — the order stays where it is.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {painters.map((p) => (
+              <Button
+                key={p.id}
+                variant="outline"
+                size="xs"
+                disabled={busy}
+                onClick={() => submit({ painter_id: p.id })}
+                className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+              >
+                <Brush size={12} />
+                {p.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!askPainter && (!painter || installers.length === 0) && !editing && canEdit && (
         <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-[11px] text-amber-800 ring-1 ring-amber-200">
-          ⚠ When the order leaves Painting / reaches Installed, the system
-          auto-creates contractor payouts. Without an assignment here, no
-          payout is generated.
+          ⚠ The painter is paid when the door leaves Painting, or when the
+          painter is set here after it. Installers are paid when it reaches
+          Installed. Without an assignment, nobody is paid.
         </p>
       )}
     </div>

@@ -136,6 +136,8 @@ interface DashboardData {
     stage_code: string;
     installer: string;
     installer_ids: number[];
+    /** False when nobody is set as its painter (scheduling asks who painted it). */
+    has_painter?: boolean;
     geo?: RowGeo;
   }>;
   overdue: Array<{
@@ -1485,6 +1487,7 @@ export default function InstallationsPage() {
                           label: o.dealer_ref || o.name,
                           clientName: o.client_name,
                           installerIds: o.installer_ids,
+                          askPainter: o.has_painter === false,
                         })
                       }
                       className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 text-sm font-semibold text-white transition hover:bg-amber-700"
@@ -1570,6 +1573,7 @@ export default function InstallationsPage() {
                               label: o.dealer_ref || o.name,
                               clientName: o.client_name,
                               installerIds: o.installer_ids,
+                              askPainter: o.has_painter === false,
                             })
                           }
                           className="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-amber-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-amber-700"

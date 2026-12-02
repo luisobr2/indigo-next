@@ -575,10 +575,11 @@ function OrphanAssignmentCard() {
         </Button>
       </div>
       <p className="mb-4 text-xs text-slate-500">
-        Orders past CNC need a painter assigned, and orders past Ready for
-        Installation need at least one installer — otherwise the Odoo stage
-        trigger generates no payout. This panel fills the gap with the
-        first active contractor of each type.
+        Orders in CNC or Painting – Michel need a painter assigned, and orders
+        past Ready for Installation need at least one installer — otherwise
+        the Odoo stage trigger generates no payout. This panel fills the gap
+        with the first active contractor of each type. Doors already painted
+        are left out: pick who painted each one on its order page.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">

@@ -10,10 +10,12 @@ export const runtime = "nodejs";
  * Auto-assign orphan painter/installer fields.
  *
  * Scope:
- *   - Painter orphans = orders whose stage has already reached `cnc`
- *     or later AND painter_id is empty. The order is heading toward
- *     Painting (or already past) so a contractor must be set if we
- *     want a payout when the stage trigger fires.
+ *   - Painter orphans = orders in CNC or Painting – Michel with no
+ *     painter_id. They are heading toward painting, so a contractor must
+ *     be set if we want a payout when the stage trigger fires. Orders
+ *     already past painting are left alone: since 2-dec-2026 a painter
+ *     set there is PAID on the spot (indigo_paint_shops.py), and who
+ *     painted a finished door is a person's answer, not a default.
  *   - Installer orphans = orders whose stage is `ready_install` or
  *     later AND installer_ids is empty.
  *
@@ -27,7 +29,10 @@ export const runtime = "nodejs";
 
 // Sin "painting_indigo": ahi pintan Elio o Mandy y eso lo decide una persona,
 // no esta ruta. En las demas, el pintor por defecto es el del taller de Michel.
-const PAINTER_STAGES = ["cnc", "painting", "ready_install", "install_scheduled", "installed", "invoiced"];
+// Sin las etapas de despues de pintura: alli poner pintor genera su pago, y
+// esta ruta escribe en bloque -- le pagaria a Michel cientos de puertas ya
+// facturadas que nadie sabe quien pinto.
+const PAINTER_STAGES = ["cnc", "painting"];
 const INSTALLER_STAGES = ["ready_install", "install_scheduled", "installed", "invoiced"];
 
 interface UserRow {

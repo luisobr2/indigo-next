@@ -47,7 +47,7 @@ import { OrderCostCard } from "@/components/costing/order-cost-card";
 import { OrderImageCard } from "@/components/order-image-card";
 import { useOrderBilling } from "@/components/billing/invoice-bits";
 import { orderBillingNext, type BillingNext } from "@/lib/billing/invoice";
-import { isPaintStage } from "@/lib/stages";
+import { isPaintDone, isPaintStage } from "@/lib/stages";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { deriveRole } from "@/lib/odoo/types";
@@ -552,6 +552,7 @@ export default function OrderDetailPage({
                   ),
                   scheduled: o.stage_code === "install_scheduled",
                   date: (o.installation_date as string) || undefined,
+                  askPainter: !o.painter_id,
                 })
               }
             >
@@ -1106,6 +1107,7 @@ export default function OrderDetailPage({
             }
             installers={data.installers ?? []}
             canEdit={canAssign}
+            paintDone={isPaintDone(o.stage_code) && !o.cancelled_at}
           />
         </div>
       </div>

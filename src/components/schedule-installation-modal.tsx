@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Truck, CheckCircle2, CalendarX } from "lucide-react";
+import { Brush, Calendar, Truck, CheckCircle2, CalendarX } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -38,6 +38,10 @@ export interface ScheduleTarget {
   scheduled?: boolean;
   /** Current installation date (YYYY-MM-DD) to pre-fill when rescheduling. */
   date?: string;
+  /** The order has no painter: ask who painted it (optional). A door painted
+   *  at Indigo while the order was still in CNC jumps to installation here
+   *  without going through painting, and the painter's pay depends on it. */
+  askPainter?: boolean;
 }
 
 function todayYmd() {
@@ -63,6 +67,7 @@ export function ScheduleInstallationModal({
   const open = target !== null;
   const [date, setDate] = useState(todayYmd());
   const [installerIds, setInstallerIds] = useState<number[]>([]);
+  const [painterId, setPainterId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Reset the form each time a new order is opened.
@@ -73,6 +78,7 @@ export function ScheduleInstallationModal({
       const d = target.date && /^\d{4}-\d{2}-\d{2}/.test(target.date) ? target.date.slice(0, 10) : todayYmd();
       setDate(d);
       setInstallerIds(target.installerIds ?? []);
+      setPainterId(null);
     }
   }, [target]);
 
@@ -99,7 +105,11 @@ export function ScheduleInstallationModal({
     const promise = fetch(`/api/orders/${target.id}/schedule`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ installation_date: date, installer_ids: installerIds }),
+      body: JSON.stringify({
+        installation_date: date,
+        installer_ids: installerIds,
+        ...(target.askPainter && painterId ? { painter_id: painterId } : {}),
+      }),
     })
       .then(async (r) => {
         const j = await r.json();
@@ -108,6 +118,7 @@ export function ScheduleInstallationModal({
         qc.invalidateQueries({ queryKey: ["dashboard"] });
         qc.invalidateQueries({ queryKey: ["orders"] });
         qc.invalidateQueries({ queryKey: ["calendar"] });
+        qc.invalidateQueries({ queryKey: ["order", String(target.id)] });
         onClose();
         // El servidor puede guardar la fecha y aun asi no haber podido mover
         // la orden de etapa. Eso no es un exito liso: si se anuncia como tal,
@@ -146,6 +157,7 @@ export function ScheduleInstallationModal({
   }
 
   const installers = contractors?.installers ?? [];
+  const painters = contractors?.painters ?? [];
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -207,6 +219,41 @@ export function ScheduleInstallationModal({
               Optional — you can assign or change installers later.
             </p>
           </div>
+
+          {target?.askPainter && painters.length > 0 && (
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5">
+                <Brush size={13} className="text-slate-400" /> Who painted it?
+              </Label>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Who painted it?">
+                {[...painters.map((p) => ({ id: p.id as number | null, name: p.name })), { id: null, name: "Not painted yet" }].map(
+                  (p) => {
+                    const on = painterId === p.id;
+                    return (
+                      <button
+                        key={p.id ?? "none"}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setPainterId(p.id)}
+                        className={
+                          "rounded-lg border px-3 py-1.5 text-sm transition " +
+                          (on
+                            ? "border-indigo-500 bg-indigo-50 font-semibold text-indigo-800"
+                            : "border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-slate-50")
+                        }
+                      >
+                        {p.name}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Optional — if it&apos;s already painted, their painting pay is generated with it.
+              </p>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="sm:justify-between">

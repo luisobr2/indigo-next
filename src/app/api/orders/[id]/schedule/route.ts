@@ -39,6 +39,8 @@ export async function POST(
     const body = (await req.json()) as {
       installation_date?: string;
       installer_ids?: number[];
+      /** Who painted it, when the order had no painter (optional). */
+      painter_id?: number;
     };
 
     const date = (body.installation_date || "").trim();
@@ -55,6 +57,12 @@ export async function POST(
     if (Array.isArray(body.installer_ids)) {
       // Odoo many2many command: replace with the chosen set.
       vals.installer_ids = [[6, 0, body.installer_ids]];
+    }
+    // En la misma escritura que la etapa: Odoo le genera el pago de pintura
+    // al llegar a instalacion (y, si viene de Painting – Indigo, es el pintor
+    // que esa etapa exige para salir).
+    if (Number.isInteger(body.painter_id) && (body.painter_id as number) > 0) {
+      vals.painter_id = body.painter_id;
     }
 
     // Resolve the "Installation Scheduled" stage so the order leaves the

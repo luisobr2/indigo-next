@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
       install_range_id?: [number, string] | false;
       install_geo_approx?: boolean;
       installer_ids: number[];
+      painter_id?: [number, string] | false;
       door_count: number;
       installation_date: string | false;
       stage_code: string;
@@ -114,6 +115,7 @@ export async function GET(req: NextRequest) {
           "client_phone",
           "client_address",
           "installer_ids",
+          "painter_id",
           "door_count",
           "installation_date",
           "stage_code",
@@ -175,6 +177,7 @@ export async function GET(req: NextRequest) {
           "client_phone",
           "client_address",
           "installer_ids",
+          "painter_id",
           "door_count",
           "installation_date",
           "stage_code",
@@ -220,6 +223,7 @@ export async function GET(req: NextRequest) {
           "client_phone",
           "client_address",
           "installer_ids",
+          "painter_id",
           "door_count",
           "installation_date",
           "stage_code",
@@ -265,6 +269,7 @@ export async function GET(req: NextRequest) {
           "client_phone",
           "client_address",
           "installer_ids",
+          "painter_id",
           "door_count",
           "installation_date",
           "stage_code",
@@ -535,6 +540,10 @@ export async function GET(req: NextRequest) {
         stage_code: o.stage_code,
         installer: names.length ? names.join(", ") : "Unassigned",
         installer_ids: o.installer_ids || [],
+        // Sin pintor: el dialogo de agendar pregunta quien la pinto (una
+        // puerta pintada en Indigo mientras seguia en CNC salta a instalacion
+        // sin pasar por pintura, y su pago depende de eso).
+        has_painter: Boolean(o.painter_id),
         ...geoOf(o),
       };
     });

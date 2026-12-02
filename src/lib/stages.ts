@@ -31,3 +31,19 @@ export const PAINT_SHOP_LABEL: Record<PaintShop, string> = {
 export function isPaintStage(code: string | false | null | undefined): code is PaintStage {
   return code === "painting" || code === "painting_indigo";
 }
+
+/**
+ * Stages a door is already painted in (mirrors PAINT_DONE_STAGE_CODES in
+ * Odoo). A painter set on an order in one of these gets their painting pay
+ * right away, without sending the order back to painting (Majela, 2-dec-2026).
+ */
+export const PAINT_DONE_STAGE_CODES: readonly string[] = [
+  "ready_install",
+  "install_scheduled",
+  "installed",
+  "invoiced",
+];
+
+export function isPaintDone(code: string | false | null | undefined): boolean {
+  return !!code && PAINT_DONE_STAGE_CODES.includes(code);
+}

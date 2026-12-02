@@ -66,6 +66,7 @@ import { isInternalUser, type McpIdentity } from "./token.ts";
 // still comes from getDeriveRole() below, like everywhere else here.
 import type * as OdooTypes from "../odoo/types.ts";
 import { shopDateString } from "../shop-time.ts";
+import { isPaintDone } from "../stages.ts";
 // Also re-exported below — a bare `export ... from` does not bind these
 // locally, and this module raises them on nearly every path.
 import { McpToolError, mcpError, toMcpToolError } from "./errors.ts";
@@ -1912,16 +1913,19 @@ async function planAssignOrder(args: Record<string, unknown>, id: McpIdentity): 
   await requireOfficeRole(id, "asignar pintor o instaladores");
 
   const execute = await getRpc();
-  const rows = await execute<AdvanceOrderRow[]>(
+  const rows = await execute<Array<AdvanceOrderRow & { cancelled_at: string | false }>>(
     id.uid,
     id.apiKey,
     "indigo.order",
     "search_read",
-    [[["id", "=", orderId]], ["id", "name", "client_name", "painter_id", "installer_ids"]],
+    [[["id", "=", orderId]], ["id", "name", "client_name", "stage_code", "cancelled_at", "painter_id", "installer_ids"]],
     { limit: 1 },
   );
   if (!rows.length) throw mcpError("NO_ENCONTRADO", `No existe la orden ${orderId}.`);
   const order = rows[0];
+  // Ya pintada: Odoo paga la pintura en cuanto cambia el pintor (2-dic-2026).
+  const paintedDoor = isPaintDone(order.stage_code) && !order.cancelled_at;
+  const currentPainterId = Array.isArray(order.painter_id) ? order.painter_id[0] : null;
 
   const newPainterId = hasPainterId ? (args.painter_id as number) : null;
   const newInstallerIds = installerIds as number[];
@@ -1945,10 +1949,20 @@ async function planAssignOrder(args: Record<string, unknown>, id: McpIdentity): 
   const messageParts = [`Orden ${order.name} (${order.client_name}):`];
   if (hasPainterId) {
     messageParts.push(`se asignará como pintor a ${names.get(newPainterId as number)}.`);
+    if (paintedDoor && newPainterId !== currentPainterId) {
+      messageParts.push(
+        `La puerta ya pasó pintura: esto genera un pago borrador de pintura para ${names.get(newPainterId as number)} ` +
+          "con su tarifa por SQF (si alguna pieza no tiene SQF, se genera al cargarlo)" +
+          (currentPainterId ? `, y el borrador de ${m2oLabel(order.painter_id)} pasa a esta persona.` : "."),
+      );
+    }
   } else if (clearPainter) {
     messageParts.push(
       order.painter_id ? `se quitará el pintor actual (${m2oLabel(order.painter_id)}).` : "no tiene pintor asignado; no habrá cambio.",
     );
+    if (paintedDoor && order.painter_id) {
+      messageParts.push("Si su pago de pintura sigue en borrador, se quita también.");
+    }
   }
   if (hasInstallerIds) {
     const label = newInstallerIds.length ? newInstallerIds.map((i) => names.get(i)).join(", ") : "(ninguno)";
