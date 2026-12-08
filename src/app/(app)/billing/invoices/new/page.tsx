@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ImageIcon, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ImageIcon, Maximize2, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchJson } from "@/lib/fetch-json";
 import { fmtDate, cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/skeleton";
 import { ErrorState } from "@/components/state-cards";
+import { ImageLightbox } from "@/components/image-lightbox";
 import { invalidateOrderViews, money } from "@/components/billing/invoice-bits";
 
 /**
@@ -47,6 +48,7 @@ function Editor() {
   const [preview, setPreview] = useState<InvoicePreview | null>(null);
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [photos, setPhotos] = useState<Set<number>>(new Set());
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
   const [invoiceDate, setInvoiceDate] = useState(shopDateString(new Date()));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -411,39 +413,58 @@ function Editor() {
           <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-400">These orders have no photos yet.</p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {preview.photos.map((ph) => {
+            <ImageLightbox
+              index={zoomAt}
+              onClose={() => setZoomAt(null)}
+              images={preview.photos.map((p) => ({
+                src: `/api/orders/${p.order_id}/attachments/${p.id}`,
+                alt: p.name,
+                caption: `${p.order_name}${p.created ? ` · ${fmtDate(p.created)}` : ""}`,
+              }))}
+            />
+            {preview.photos.map((ph, i) => {
               const on = photos.has(ph.id);
               return (
-                <button
-                  key={ph.id}
-                  type="button"
-                  onClick={() =>
-                    setPhotos((prev) => {
-                      const n = new Set(prev);
-                      if (n.has(ph.id)) n.delete(ph.id);
-                      else n.add(ph.id);
-                      return n;
-                    })
-                  }
-                  className={cn(
-                    "group relative overflow-hidden rounded-xl text-left ring-2 transition",
-                    on ? "ring-indigo-500" : "ring-transparent opacity-60 hover:opacity-100",
-                  )}
-                  aria-pressed={on}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`/api/orders/${ph.order_id}/attachments/${ph.id}`}
-                    alt={ph.name}
-                    className="aspect-square w-full bg-slate-100 object-cover"
-                  />
-                  <span className="absolute left-2 top-2">
-                    <Checkbox checked={on} tabIndex={-1} aria-hidden />
-                  </span>
-                  <span className="block truncate px-2 py-1 text-[11px] text-slate-500">
-                    {ph.order_name} · {ph.created ? fmtDate(ph.created) : ""}
-                  </span>
-                </button>
+                <div key={ph.id} className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotos((prev) => {
+                        const n = new Set(prev);
+                        if (n.has(ph.id)) n.delete(ph.id);
+                        else n.add(ph.id);
+                        return n;
+                      })
+                    }
+                    className={cn(
+                      "group relative overflow-hidden rounded-xl text-left ring-2 transition",
+                      on ? "ring-indigo-500" : "ring-transparent opacity-60 hover:opacity-100",
+                    )}
+                    aria-pressed={on}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/orders/${ph.order_id}/attachments/${ph.id}`}
+                      alt={ph.name}
+                      className="aspect-square w-full bg-slate-100 object-cover"
+                    />
+                    <span className="absolute left-2 top-2">
+                      <Checkbox checked={on} tabIndex={-1} aria-hidden />
+                    </span>
+                    <span className="block truncate px-2 py-1 text-[11px] text-slate-500">
+                      {ph.order_name} · {ph.created ? fmtDate(ph.created) : ""}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoomAt(i)}
+                    className="absolute top-2 right-2 rounded-md bg-white/95 p-1 text-slate-600 shadow ring-1 ring-slate-200 hover:bg-white"
+                    aria-label={`See ${ph.name} bigger`}
+                    title="Click to enlarge"
+                  >
+                    <Maximize2 size={12} />
+                  </button>
+                </div>
               );
             })}
           </div>

@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { ErrorState } from "@/components/state-cards";
 import { fetchJson } from "@/lib/fetch-json";
 import { AiEnhanceDialog } from "@/components/catalog/ai-enhance-dialog";
+import { ImageLightbox, ZoomOverlay } from "@/components/image-lightbox";
 
 interface DesignPayload {
   design: {
@@ -1193,6 +1194,7 @@ function ImageGallery({
   });
 
   const [aiFor, setAiFor] = useState<{ id: number; name: string } | null>(null);
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
   const records = data?.records ?? [];
   if (isLoading && records.length === 0) {
     return (
@@ -1220,7 +1222,16 @@ function ImageGallery({
           onClose={() => setAiFor(null)}
         />
       ) : null}
-      {records.map((img) => {
+      <ImageLightbox
+        index={zoomAt}
+        onClose={() => setZoomAt(null)}
+        images={records.map((r) => ({
+          src: `/api/catalog/designs/${designId}/image?att=${r.id}`,
+          alt: r.name,
+          caption: COLOR_PILL_STYLE[detectColorFromName(r.name)]?.label,
+        }))}
+      />
+      {records.map((img, i) => {
         const detected = detectColorFromName(img.name);
         const isAi = /(^|-)ai(-|\.|$)/i.test(img.name);
         const pill = COLOR_PILL_STYLE[detected];
@@ -1238,8 +1249,9 @@ function ImageGallery({
                 alt={img.name}
                 className="h-full w-full object-cover"
               />
+              <ZoomOverlay onClick={() => setZoomAt(i)} label={`See ${img.name} bigger`} />
               {isAi ? (
-                <span className="absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 shadow ring-1 ring-slate-200">
+                <span className="pointer-events-none absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 shadow ring-1 ring-slate-200">
                   <Sparkles size={9} /> AI
                 </span>
               ) : null}

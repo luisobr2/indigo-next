@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchJson } from "@/lib/fetch-json";
+import { ImageLightbox, ZoomOverlay } from "@/components/image-lightbox";
 import type { AiEnhanceResult } from "@/app/api/catalog/designs/[id]/ai-image/route";
 
 export const DEFAULT_AI_PROMPT =
@@ -61,6 +62,7 @@ export function AiEnhanceDialog({
   const [result, setResult] = useState<AiEnhanceResult | null>(null);
   const [usedPrompt, setUsedPrompt] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
 
   async function generate() {
     if (!prompt.trim()) {
@@ -121,6 +123,12 @@ export function AiEnhanceDialog({
 
   const original = `/api/catalog/designs/${designId}/image?att=${attId}`;
   const generating = busy === "generate";
+  const resultSrc = result ? `data:${result.mimetype};base64,${result.image}` : null;
+  // Before and after in the big view: the arrows flip between them to compare.
+  const zoomImages = [
+    { src: original, alt: "Before", caption: attName },
+    ...(resultSrc && !generating ? [{ src: resultSrc, alt: "After", caption: "Not saved yet" }] : []),
+  ];
 
   return (
     <Dialog
@@ -130,6 +138,7 @@ export function AiEnhanceDialog({
       }}
     >
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+        <ImageLightbox images={zoomImages} index={zoomAt} onClose={() => setZoomAt(null)} />
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles size={16} className="text-indigo-600" /> Enhance photo with AI
@@ -142,9 +151,10 @@ export function AiEnhanceDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <figure className="space-y-1.5">
             <figcaption className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Before</figcaption>
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={original} alt="Original photo" className="h-full w-full object-contain" />
+              <ZoomOverlay onClick={() => setZoomAt(0)} label="See the original bigger" />
             </div>
           </figure>
           <figure className="space-y-1.5">
@@ -156,19 +166,18 @@ export function AiEnhanceDialog({
                 </span>
               ) : null}
             </figcaption>
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
               {generating ? (
                 <div className="flex flex-col items-center gap-2 px-6 text-center text-xs text-slate-500">
                   <Loader2 size={22} className="animate-spin text-indigo-600" />
                   Working on it. It can take up to 2 minutes; leave this window open.
                 </div>
-              ) : result ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`data:${result.mimetype};base64,${result.image}`}
-                  alt="Enhanced photo"
-                  className="h-full w-full object-contain"
-                />
+              ) : resultSrc ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={resultSrc} alt="Enhanced photo" className="h-full w-full object-contain" />
+                  <ZoomOverlay onClick={() => setZoomAt(1)} label="See the enhanced photo bigger" />
+                </>
               ) : (
                 <p className="px-6 text-center text-xs text-slate-400">
                   Check the instructions below and press Generate.

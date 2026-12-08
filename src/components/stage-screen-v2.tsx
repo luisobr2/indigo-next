@@ -34,6 +34,7 @@ import { SendToDropdown } from "./send-to-dropdown";
 import { BulkSendToButton } from "./bulk-send-to-button";
 import { QuickPhotoUpload } from "./quick-photo-upload";
 import { AddressLink } from "./address-link";
+import { ImageLightbox, ZoomOverlay } from "./image-lightbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -1527,6 +1528,11 @@ function SidePanel({
   const firstLine = (data?.lines ?? [])[0] ?? null;
   const designId = (firstLine?.design_id as [number, string] | false) || false;
   const designLabel = designId ? designId[1] : "—";
+  const designImgSrc = designId
+    ? `/api/catalog/designs/${designId[0]}/image?${new URLSearchParams({ ...(firstLine?.color ? { color: firstLine.color as string } : {}), ...(firstLine?.door_type ? { type: firstLine.door_type as string } : {}) }).toString()}`
+    : null;
+  const [zoomed, setZoomed] = useState(false);
+  const [imgFailedSrc, setImgFailedSrc] = useState<string | null>(null);
 
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
@@ -1564,14 +1570,15 @@ function SidePanel({
         )}
 
         {/* Image */}
-        <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-          {designId ? (
+        <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+          {designImgSrc ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={`/api/catalog/designs/${designId[0]}/image?${new URLSearchParams({ ...(firstLine?.color ? { color: firstLine.color as string } : {}), ...(firstLine?.door_type ? { type: firstLine.door_type as string } : {}) }).toString()}`}
+              src={designImgSrc}
               alt={designLabel}
               className="h-56 w-full object-contain"
               onError={(e) => {
+                setImgFailedSrc(designImgSrc);
                 const el = e.currentTarget;
                 el.style.display = "none";
                 (el.nextElementSibling as HTMLElement | null)?.style?.setProperty(
@@ -1587,6 +1594,14 @@ function SidePanel({
           >
             No design image
           </div>
+          {designImgSrc && imgFailedSrc !== designImgSrc ? (
+            <ZoomOverlay onClick={() => setZoomed(true)} label={`See ${designLabel} bigger`} />
+          ) : null}
+          <ImageLightbox
+            images={designImgSrc ? [{ src: designImgSrc, alt: designLabel }] : []}
+            index={zoomed ? 0 : null}
+            onClose={() => setZoomed(false)}
+          />
         </div>
 
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">

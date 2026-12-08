@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FractionalInchInput } from "@/components/fractional-inch-input";
 import { cn } from "@/lib/utils";
 import { PO_HINT } from "@/lib/customer-po";
+import { ImageLightbox, ZoomOverlay } from "@/components/image-lightbox";
 
 interface FamilyVariant {
   id: number;
@@ -168,6 +169,9 @@ export function NewOrderFromDesignModal({
   // Whether the design preview image failed to load (no cover image).
   // Reset whenever the variant or color changes so it retries.
   const [imgFailed, setImgFailed] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const previewSrc = `/api/catalog/designs/${variantId}/image?${new URLSearchParams({ color, ...((currentVariant?.door_type || flexDoorType) ? { type: currentVariant?.door_type || flexDoorType } : {}) }).toString()}`;
+  const previewAlt = `${family} ${DOOR_TYPE_LABEL[variants.find((v) => v.id === variantId)?.door_type ?? ""] ?? ""} preview`;
 
   const dealersQ = useQuery<{ records: Dealer[] }>({
     queryKey: ["catalog-dealers"],
@@ -374,15 +378,23 @@ export function NewOrderFromDesignModal({
               they're ordering (updates with the chosen configuration + color).
               Falls back to a placeholder when the design has no cover image. */}
           <section className="flex justify-center">
-            <div className="flex h-44 w-44 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+            <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
               {variantId && !imgFailed ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={`/api/catalog/designs/${variantId}/image?${new URLSearchParams({ color, ...((currentVariant?.door_type || flexDoorType) ? { type: currentVariant?.door_type || flexDoorType } : {}) }).toString()}`}
-                  alt={`${family} ${DOOR_TYPE_LABEL[variants.find((v) => v.id === variantId)?.door_type ?? ""] ?? ""} preview`}
-                  className="h-full w-full object-contain"
-                  onError={() => setImgFailed(true)}
-                />
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewSrc}
+                    alt={previewAlt}
+                    className="h-full w-full object-contain"
+                    onError={() => setImgFailed(true)}
+                  />
+                  <ZoomOverlay onClick={() => setZoomed(true)} label={`See ${previewAlt} bigger`} />
+                  <ImageLightbox
+                    images={[{ src: previewSrc, alt: previewAlt, caption: color }]}
+                    index={zoomed ? 0 : null}
+                    onClose={() => setZoomed(false)}
+                  />
+                </>
               ) : (
                 <span className="px-3 text-center text-xs text-slate-400">
                   No preview image for this design
