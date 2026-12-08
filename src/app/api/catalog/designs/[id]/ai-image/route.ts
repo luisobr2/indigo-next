@@ -7,8 +7,19 @@ import { applyCover } from "@/lib/catalog/cover";
 
 export const runtime = "nodejs";
 
-/** OpenAI can take a couple of minutes on a detailed photo. */
-const AI_TIMEOUT_MS = 6 * 60 * 1000;
+/**
+ * OpenAI can take a couple of minutes on a detailed photo. Odoo gives it 240 s;
+ * this stays above that and below the 300 s Node's fetch waits for headers.
+ */
+const AI_TIMEOUT_MS = 290 * 1000;
+
+/** The wait ran out (our abort or Node's own header timeout). */
+function timedOut(e: unknown): boolean {
+  if (!(e instanceof Error)) return false;
+  if (e.name === "AbortError" || e.name === "TimeoutError") return true;
+  const code = (e as Error & { cause?: { code?: string } }).cause?.code ?? "";
+  return /UND_ERR_(HEADERS|BODY)_TIMEOUT|ECONNRESET/.test(code);
+}
 
 export interface AiEnhanceResult {
   image: string;
@@ -60,7 +71,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     };
     return NextResponse.json({ data });
   } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") {
+    if (timedOut(e)) {
       return NextResponse.json({ error: "The AI took too long to answer. Try again." }, { status: 504 });
     }
     return billingError(e);
