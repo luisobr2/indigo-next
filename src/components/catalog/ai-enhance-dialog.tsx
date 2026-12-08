@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, RotateCcw, Sparkles } from "lucide-react";
@@ -63,12 +63,26 @@ export function AiEnhanceDialog({
   const [usedPrompt, setUsedPrompt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [zoomAt, setZoomAt] = useState<number | null>(null);
+  // Clock while the AI works, so a 1–2 minute wait doesn't look frozen.
+  const [startedAt, setStartedAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const generating = busy === "generate";
+  useEffect(() => {
+    if (!generating) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [generating]);
+  const elapsed = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
 
   async function generate() {
     if (!prompt.trim()) {
       setError("Write what the AI should do with the photo.");
       return;
     }
+    const t0 = Date.now();
+    setStartedAt(t0);
+    setNow(t0);
     setBusy("generate");
     setError(null);
     try {
@@ -122,7 +136,6 @@ export function AiEnhanceDialog({
   }
 
   const original = `/api/catalog/designs/${designId}/image?att=${attId}`;
-  const generating = busy === "generate";
   const resultSrc = result ? `data:${result.mimetype};base64,${result.image}` : null;
   // Before and after in the big view: the arrows flip between them to compare.
   const zoomImages = [
@@ -170,7 +183,12 @@ export function AiEnhanceDialog({
               {generating ? (
                 <div className="flex flex-col items-center gap-2 px-6 text-center text-xs text-slate-500">
                   <Loader2 size={22} className="animate-spin text-indigo-600" />
-                  Working on it. It can take up to 2 minutes; leave this window open.
+                  <span className="text-sm font-semibold text-slate-700 tabular-nums" aria-live="off">
+                    Generating… {clock}
+                  </span>
+                  {elapsed < 120
+                    ? "It can take up to 2 minutes; leave this window open."
+                    : "Taking longer than usual, but still working. Leave this window open."}
                 </div>
               ) : resultSrc ? (
                 <>
