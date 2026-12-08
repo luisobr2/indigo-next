@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Plus,
   ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ErrorState } from "@/components/state-cards";
 import { fetchJson } from "@/lib/fetch-json";
+import { AiEnhanceDialog } from "@/components/catalog/ai-enhance-dialog";
 
 interface DesignPayload {
   design: {
@@ -1190,6 +1192,7 @@ function ImageGallery({
     staleTime: 30_000,
   });
 
+  const [aiFor, setAiFor] = useState<{ id: number; name: string } | null>(null);
   const records = data?.records ?? [];
   if (isLoading && records.length === 0) {
     return (
@@ -1209,8 +1212,17 @@ function ImageGallery({
 
   return (
     <div className="grid grid-cols-2 gap-2.5">
+      {aiFor ? (
+        <AiEnhanceDialog
+          designId={designId}
+          attId={aiFor.id}
+          attName={aiFor.name}
+          onClose={() => setAiFor(null)}
+        />
+      ) : null}
       {records.map((img) => {
         const detected = detectColorFromName(img.name);
+        const isAi = /(^|-)ai(-|\.|$)/i.test(img.name);
         const pill = COLOR_PILL_STYLE[detected];
         return (
           <div
@@ -1226,6 +1238,11 @@ function ImageGallery({
                 alt={img.name}
                 className="h-full w-full object-cover"
               />
+              {isAi ? (
+                <span className="absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 shadow ring-1 ring-slate-200">
+                  <Sparkles size={9} /> AI
+                </span>
+              ) : null}
               <button
                 type="button"
                 onClick={() => onDelete(img.id)}
@@ -1275,6 +1292,14 @@ function ImageGallery({
                 title="Use as cover (also the public image)"
               >
                 ★ Cover
+              </button>
+              <button
+                type="button"
+                onClick={() => setAiFor({ id: img.id, name: img.name })}
+                className="flex w-full items-center justify-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                title="Make a better version of this photo with AI. The original stays."
+              >
+                <Sparkles size={11} className="text-indigo-600" /> Enhance with AI
               </button>
             </div>
           </div>

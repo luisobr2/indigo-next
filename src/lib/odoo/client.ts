@@ -29,6 +29,8 @@ interface CallOptions {
   method: string;
   args?: unknown[];
   kwargs?: Record<string, unknown>;
+  /** Longer wait for slow calls (e.g. the AI photo editor). Default ODOO_TIMEOUT_MS. */
+  timeoutMs?: number;
 }
 
 interface AuthResult {
@@ -61,9 +63,10 @@ async function rpc<T>(
   url: string,
   body: Record<string, unknown>,
   session?: string | null,
+  timeoutMs: number = TIMEOUT_MS,
 ): Promise<{ result: T; cookies: string[] }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -178,6 +181,7 @@ export async function call<T = unknown>({
   method,
   args = [],
   kwargs = {},
+  timeoutMs,
 }: CallOptions): Promise<T> {
   const { result } = await rpc<T>(
     `${ODOO_URL}/web/dataset/call_kw/${model}/${method}`,
@@ -190,6 +194,7 @@ export async function call<T = unknown>({
       },
     },
     session,
+    timeoutMs,
   );
   return result;
 }

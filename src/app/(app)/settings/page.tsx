@@ -28,6 +28,7 @@ import { InvoicingSettings } from "@/components/billing/invoicing-settings";
 import { QuickBooksSettings } from "@/components/billing/quickbooks-settings";
 import { CostRatesSettings } from "@/components/costing/cost-rates-settings";
 import { AnotaSettings } from "@/components/anota-settings";
+import { OpenAiKeySettings } from "@/components/openai-key-settings";
 import { BoardSkeleton } from "@/components/skeleton";
 import { fetchJson } from "@/lib/fetch-json";
 import { Button } from "@/components/ui/button";
@@ -406,6 +407,8 @@ export default function SettingsPage() {
           </section>
 
           <AnotaSettings />
+
+          <OpenAiKeySettings />
 
           {/* ---------- Admin shortcuts ---------- */}
           <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
