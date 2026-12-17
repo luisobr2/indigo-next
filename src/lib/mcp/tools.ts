@@ -72,6 +72,7 @@ import { isPaintDone } from "../stages.ts";
 import { McpToolError, mcpError, toMcpToolError } from "./errors.ts";
 import { QUERY_MODELS, planQuery, formatQueryRow, formatGroupRow } from "./query.ts";
 import { CONFIRM_SCHEMA_PROPERTY, requireOfficeRole, runWriteTool, type WritePlan } from "./write.ts";
+import { PHOTO_TOOLS, PHOTO_NAMES, runPhotoTool } from "./catalog-photos.ts";
 import { INVOICE_TOOL_DEFS, INVOICE_TOOL_NAMES, runInvoiceTool } from "./invoices.ts";
 
 // Lazy import so this module can be loaded (and its pure exports tested)
@@ -802,6 +803,7 @@ export const TOOL_DEFS: ToolDef[] = [
   },  // Facturas (./invoices.ts): leer, crear, cambiar, borrar, emitir, anular
   // y cobrar, sobre el mismo servicio de Odoo que usa Billing en la app.
   ...INVOICE_TOOL_DEFS,
+  ...PHOTO_TOOLS,
 ];
 
 // ---------------------------------------------------------------------
@@ -2885,6 +2887,11 @@ async function dispatchTool(
     case "create_order":
       return createOrder(args, id, now);
     default:
+      if (PHOTO_NAMES.has(name)) {
+        const execute = await getRpc();
+        return runPhotoTool(name, args, id, now, (method, values) =>
+          execute(id.uid, id.apiKey, "indigo.catalog.draft", method, values, {}));
+      }
       if (INVOICE_TOOL_NAMES.has(name)) return runInvoiceTool(name, args, id, now);
       // Unreachable via the MCP transport today (route.ts only ever calls
       // this with a literal def.name from TOOL_DEFS), but runTool is

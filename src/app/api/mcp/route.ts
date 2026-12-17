@@ -8,6 +8,7 @@ import {
 import { verifyMcpToken, isInternalUser, type McpIdentity } from "@/lib/mcp/token";
 import { checkRate, clientKeyFromHeaders } from "@/lib/mcp/rate-limit";
 import { TOOL_DEFS, runTool } from "@/lib/mcp/tools";
+import { auditArgs, PHOTO_NAMES, photoResult } from "@/lib/mcp/catalog-photos";
 import { SERVER_INSTRUCTIONS } from "@/lib/mcp/instructions";
 import { issuerFrom } from "@/lib/mcp/oauth-issuer";
 
@@ -41,7 +42,7 @@ const COMPILED_TOOLS = TOOL_DEFS.map((def) => ({
 
 function buildServer(identity: McpIdentity): McpServer {
   const server = new McpServer(
-    { name: "indigo-decors", version: "1.0.0" },
+    { name: "indigo-decors", version: "1.1.0" },
     { instructions: SERVER_INSTRUCTIONS },
   );
   for (const { def, inputSchema } of COMPILED_TOOLS) {
@@ -53,6 +54,7 @@ function buildServer(identity: McpIdentity): McpServer {
         let ok = true;
         try {
           const data = await runTool(def.name, args ?? {}, identity);
+          if (PHOTO_NAMES.has(def.name)) return { content: photoResult(data) };
           return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
         } catch (e) {
           ok = false;
@@ -72,7 +74,7 @@ function buildServer(identity: McpIdentity): McpServer {
               uid: identity.uid,
               login: identity.login,
               tool: def.name,
-              args: args ?? {},
+              args: auditArgs(def.name, args ?? {}),
               ok,
               ms: Date.now() - startedAt,
             }),
