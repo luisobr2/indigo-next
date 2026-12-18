@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, X, Save, Plus, Trash2 } from "lucide-react";
+import { Pencil, X, Save, Plus, Trash2, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,6 +51,7 @@ interface DesignRow {
   id: number;
   code: string;
   name: string | false;
+  door_type: string | false;
 }
 
 interface Props {
@@ -526,39 +528,35 @@ export function EditOrderPanel({
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <Field label="Design">
-              <select
-                value={
-                  Array.isArray(line.design_id) ? String(line.design_id[0]) : ""
-                }
-                onChange={(e) => {
-                  const id = Number(e.target.value);
-                  const found = designs?.records.find((d) => d.id === id);
-                  if (!found) return;
-                  setLineField(idx, "design_id", [
-                    found.id,
-                    (found.name as string) || found.code,
-                  ] as [number, string]);
+              <Select
+                value={line.design_id ? String(line.design_id[0]) : null}
+                onValueChange={(value) => {
+                  const found = designs?.records.find((d) => String(d.id) === value);
+                  if (found) setLineField(idx, "design_id", [found.id, found.name || found.code]);
                 }}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm focus:border-indigo-400 focus:outline-none"
               >
-                {Array.isArray(line.design_id) ? (
-                  <option value={String(line.design_id[0])}>
-                    {line.design_id[1]}
-                  </option>
-                ) : (
-                  <option value="">— Select design —</option>
-                )}
-                {designs?.records
-                  ?.filter(
-                    (d) =>
-                      !Array.isArray(line.design_id) || d.id !== line.design_id[0],
-                  )
-                  .map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name || d.code}
-                    </option>
-                  ))}
-              </select>
+                <SelectTrigger aria-label="Design" className="h-10! w-full min-w-0 border-slate-200 bg-white">
+                  <SelectValue>
+                    {() => line.design_id ? line.design_id[1] : "— Select design —"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} className="max-h-80">
+                  {line.design_id && (
+                    <SelectItem value={String(line.design_id[0])} label={line.design_id[1]}>
+                      <DesignThumbnail id={line.design_id[0]} doorType={line.door_type} />
+                      {line.design_id[1]}
+                    </SelectItem>
+                  )}
+                  {designs?.records
+                    .filter((design) => !line.design_id || design.id !== line.design_id[0])
+                    .map((design) => (
+                      <SelectItem key={design.id} value={String(design.id)} label={design.name || design.code}>
+                        <DesignThumbnail id={design.id} doorType={design.door_type || line.door_type} />
+                        {design.name || design.code}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Door type">
               <SelectInput
@@ -683,6 +681,25 @@ export function EditOrderPanel({
         <Plus size={16} /> Add piece
       </button>
     </div>
+  );
+}
+
+function DesignThumbnail({ id, doorType }: { id: number; doorType: string }) {
+  const url = `/api/catalog/designs/${id}/image?${new URLSearchParams({ type: doorType })}`;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  return (
+    <span aria-hidden="true" className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded border border-slate-200 bg-slate-50">
+      <ImageIcon className="text-slate-400" />
+      {failedUrl !== url && (
+        // The authenticated catalog route serves images directly from the panel.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" loading="lazy" decoding="async"
+          className="absolute inset-0 size-full bg-white object-contain"
+          onError={() => setFailedUrl(url)}
+        />
+      )}
+    </span>
   );
 }
 
